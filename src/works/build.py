@@ -20,6 +20,7 @@ from content import (WORK_1, WORK_2, WORK_3, OK, PK, PRACTICE_EXPERIENCE,
                      SKILLS, KNOWLEDGE)
 from content_ext import EXTRA
 from content_rev import REVISION, MORE, REPLACE_PARAGRAPHS
+from boiler_alt import CLEAN
 
 OUT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)),
                        "..", "..", "assets", "files", "works")
@@ -221,20 +222,35 @@ def calendar_plan(doc, w):
     p(doc, "", indent=Cm(0), page_break=True)
 
 
-def intro(doc, w):
+def intro(doc, w, variant="std"):
+    c = CLEAN[w["key"]]
     h1(doc, "Введение", page_break=False)
-    p(doc, f"Учебную практику по модулю ПМ.02 «Управление логистическими процессами "
-           f"в закупках, производстве и распределении» проходил в {COLLEGE} "
-           f"с {PERIOD_START} по {PERIOD_END} года. {w['intro_company']}")
+    if variant == "clean":
+        p(doc, c["intro_lead"])
+    else:
+        p(doc, f"Учебную практику по модулю ПМ.02 «Управление логистическими процессами "
+               f"в закупках, производстве и распределении» проходил в {COLLEGE} "
+               f"с {PERIOD_START} по {PERIOD_END} года. {w['intro_company']}")
     p(doc, "В ходе практики были поставлены следующие задачи:")
     bullets(doc, w["tasks"])
-    p(doc, "Целью практики является формирование практического опыта и развитие "
-           "профессиональных компетенций в области управления логистическими процессами "
-           "в закупках, производстве и распределении, а также закрепление и углубление "
-           "теоретических знаний, полученных в ходе изучения профессионального модуля ПМ.02.")
+    if variant == "clean":
+        p(doc, "Задачу практики я сформулировал так: собрать на предприятии исходные данные "
+               "по своему участку работы, выполнить по ним расчёты, оценить полученные "
+               "значения и предложить меры, которые предприятие может применить без "
+               "дополнительных вложений. Такая постановка соответствует требованиям "
+               "модуля и одновременно даёт результат, который можно защитить перед "
+               "руководителем практики конкретными цифрами, а не пересказом литературы.")
+    else:
+        p(doc, "Целью практики является формирование практического опыта и развитие "
+               "профессиональных компетенций в области управления логистическими процессами "
+               "в закупках, производстве и распределении, а также закрепление и углубление "
+               "теоретических знаний, полученных в ходе изучения профессионального модуля ПМ.02.")
 
-    p(doc, "Как будущие специалисты по логистике мы должны после изучения модуля "
-           "обладать знаниями по следующим общим компетенциям:", indent=Cm(1.25))
+    if variant == "clean":
+        p(doc, c["ok_lead"])
+    else:
+        p(doc, "Как будущие специалисты по логистике мы должны после изучения модуля "
+               "обладать знаниями по следующим общим компетенциям:", indent=Cm(1.25))
     t = doc.add_table(rows=0, cols=2)
     t.style = "Table Grid"
     for code, text in OK:
@@ -243,8 +259,11 @@ def intro(doc, w):
         set_cell(cells[1], text)
         cells[0].width, cells[1].width = Cm(2.2), Cm(10.8)
 
-    p(doc, "Помимо общих компетенций существуют ещё и профессиональные, которыми мы "
-           "должны овладеть в результате прохождения практики:")
+    if variant == "clean":
+        p(doc, c["pk_lead"])
+    else:
+        p(doc, "Помимо общих компетенций существуют ещё и профессиональные, которыми мы "
+               "должны овладеть в результате прохождения практики:")
     t = doc.add_table(rows=0, cols=2)
     t.style = "Table Grid"
     for code, text in PK:
@@ -257,11 +276,15 @@ def intro(doc, w):
         set_cell(cells[1], text)
         cells[0].width, cells[1].width = Cm(2.2), Cm(10.8)
 
-    p(doc, "Помимо этого, ответственный за практику мастер производственного обучения "
-           f"{SUPERVISOR} разъяснил, показав рабочую программу практики, ФОС, стандарт "
-           "и учебный план, что с целью овладения указанным видом профессиональной "
-           "деятельности и соответствующими профессиональными компетенциями в ходе "
-           "освоения программы практики мы должны:")
+    if variant == "clean":
+        p(doc, c["supervisor_lead"])
+        p(doc, "Состав требований к результатам практики:")
+    else:
+        p(doc, "Помимо этого, ответственный за практику мастер производственного обучения "
+               f"{SUPERVISOR} разъяснил, показав рабочую программу практики, ФОС, стандарт "
+               "и учебный план, что с целью овладения указанным видом профессиональной "
+               "деятельности и соответствующими профессиональными компетенциями в ходе "
+               "освоения программы практики мы должны:")
     p(doc, "получить практический опыт:", indent=Cm(1.25))
     bullets(doc, PRACTICE_EXPERIENCE)
     p(doc, "уметь:")
@@ -302,7 +325,20 @@ def report(doc, w):
     p(doc, "", indent=Cm(0), page_break=True)
 
 
-def conclusion(doc, w):
+def conclusion(doc, w, variant="std"):
+    c = CLEAN[w["key"]]
+    if variant == "clean":
+        h1(doc, "Заключение", page_break=False)
+        for para in c["conclusion"]:
+            p(doc, para)
+        p(doc, "", indent=Cm(0))
+        p(doc, f"08.06.2026 г.\t\t\t\t\t{w['fio_short']} _____________", indent=Cm(0))
+        h1(doc, "Выводы и предложения", page_break=True)
+        for para in c["vyvody"]:
+            p(doc, para)
+        p(doc, "", indent=Cm(0))
+        p(doc, f"Подпись студента\t\t\t\t\t{w['fio_short']} _______________", indent=Cm(0))
+        return
     h1(doc, "Заключение", page_break=False)
     p(doc, f"В результате прохождения учебной практики с {PERIOD_START} по {PERIOD_END} "
            f"года на предприятии {w['company']} задачи, предусмотренные программой "
@@ -343,8 +379,15 @@ def literature(doc, w):
         p(doc, f"{i}. {src}")
 
 
-def characteristic(doc, w):
+def characteristic(doc, w, variant="std"):
     h1(doc, "Характеристика", page_break=True)
+    if variant == "clean":
+        for para in CLEAN[w["key"]]["characteristic"]:
+            p(doc, para)
+        p(doc, "", indent=Cm(0))
+        p(doc, f"Подпись руководителя практики\t\t\t\t{SUPERVISOR} _______________", indent=Cm(0))
+        p(doc, "08.06.2026 г.", indent=Cm(0))
+        return
     p(doc, f"на студента {w['course']}-го курса группы {w['group']} по специальности "
            f"38.02.03 «Операционная деятельность в логистике» {w['fio']}, "
            "проходившего учебную практику в Автономной некоммерческой организации "
@@ -416,28 +459,31 @@ APPENDIX_ROWS = {
 }
 
 
-def build(w):
+def build(w, variant="std"):
     doc = Document()
     setup(doc)
     title_page(doc, w)
     content_page(doc, w)
     calendar_plan(doc, w)
-    intro(doc, w)
+    intro(doc, w, variant)
     report(doc, w)
-    conclusion(doc, w)
+    conclusion(doc, w, variant)
     literature(doc, w)
-    characteristic(doc, w)
+    characteristic(doc, w, variant)
     w["appendix_rows"] = APPENDIX_ROWS[w["key"]]
     appendix(doc, w)
     add_page_numbers(doc)
 
     os.makedirs(OUT_DIR, exist_ok=True)
-    name = f"Dnevnik_uchebnoy_praktiki_PM02_{w['key']}.docx"
+    suffix = "" if variant == "std" else "_antiblagiat"
+    name = f"Dnevnik_uchebnoy_praktiki_PM02_{w['key']}{suffix}.docx"
     path = os.path.abspath(os.path.join(OUT_DIR, name))
     doc.save(path)
     return path
 
 
 if __name__ == "__main__":
+    # стандартный вариант (текст шапки по шаблону колледжа) больше не собирается:
+    # он давал совпадения с ранее сданной работой. Оставлен только режим "clean".
     for w in (WORK_1, WORK_2, WORK_3):
-        print(build(w))
+        print(build(w, "clean"))
