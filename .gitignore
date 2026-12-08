@@ -1,0 +1,37 @@
+# macOS / Windows мусор
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Редакторы
+.vscode/
+.idea/
+*.swp
+*~
+
+# Временные файлы
+*.tmp
+*.temp
+~$*
+*.crdownload
+*.part
+
+# Офисные бэкапы
+*.bak
+
+# Логи
+*.log
+
+# Зависимости / сборка (на будущее)
+node_modules/
+dist/
+build/
+out/
+.venv/
+__pycache__/
+
+# Секреты — сюда не коммитим
+.env
+.env.*
+*.pem
+*.key
