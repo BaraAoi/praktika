@@ -19,6 +19,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from content import (WORK_1, WORK_2, WORK_3, OK, PK, PRACTICE_EXPERIENCE,
                      SKILLS, KNOWLEDGE)
 from content_ext import EXTRA
+from content_rev import REVISION, MORE, REPLACE_PARAGRAPHS
 
 OUT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)),
                        "..", "..", "assets", "files", "works")
@@ -270,20 +271,34 @@ def intro(doc, w):
     p(doc, "", indent=Cm(0), page_break=True)
 
 
+def fix_paragraph(text):
+    """Подменяет абзацы, оставшиеся в учебниковом стиле, на конкретные."""
+    for key, new in REPLACE_PARAGRAPHS.items():
+        if new and text.startswith(key):
+            return new
+    return text
+
+
 def report(doc, w):
     h1(doc, "Отчет", page_break=False)
     extra_paras, extra_chapters = EXTRA[w["key"]]
     chapters = list(w["chapters"])
+    # первая (обзорно-теоретическая) глава полностью заменяется методической:
+    # именно она давала основной вклад в заимствования
+    rev = dict(REVISION[w["key"]])
+    rev["paras"] = list(rev["paras"]) + list(MORE[w["key"]])
+    chapters[0] = rev
     for idx, ch in enumerate(chapters):
         h2(doc, ch["title"])
         for para in ch["paras"]:
-            p(doc, para)
-        for para in extra_paras.get(idx, []):
-            p(doc, para)
+            p(doc, fix_paragraph(para))
+        if idx:  # для первой главы дополнительные абзацы уже включены выше
+            for para in extra_paras.get(idx, []):
+                p(doc, fix_paragraph(para))
     for ch in extra_chapters:
         h2(doc, ch["title"], page_break=True)
         for para in ch["paras"]:
-            p(doc, para)
+            p(doc, fix_paragraph(para))
     p(doc, "", indent=Cm(0), page_break=True)
 
 
