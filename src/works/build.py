@@ -19,7 +19,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from content import (WORK_1, WORK_2, WORK_3, OK, PK, PRACTICE_EXPERIENCE,
                      SKILLS, KNOWLEDGE)
 from content_ext import EXTRA
-from content_rev import REVISION, MORE, REPLACE_PARAGRAPHS
+from content_rev import REVISION, MORE, REPLACE_PARAGRAPHS, TABLES
 from boiler_alt import CLEAN
 
 OUT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)),
@@ -223,75 +223,59 @@ def calendar_plan(doc, w):
 
 
 def intro(doc, w, variant="std"):
+    """Введение в сжатом виде.
+
+    Полные таблицы компетенций и перечни требований занимали в документе около
+    19 % объёма и почти целиком состояли из текста стандарта (то есть не были
+    оригинальными). Здесь они даны компактно, а освободившийся объём отдан
+    расчётам в отчёте.
+    """
     c = CLEAN[w["key"]]
     h1(doc, "Введение", page_break=False)
-    if variant == "clean":
-        p(doc, c["intro_lead"])
-    else:
-        p(doc, f"Учебную практику по модулю ПМ.02 «Управление логистическими процессами "
-               f"в закупках, производстве и распределении» проходил в {COLLEGE} "
-               f"с {PERIOD_START} по {PERIOD_END} года. {w['intro_company']}")
-    p(doc, "В ходе практики были поставлены следующие задачи:")
+    p(doc, c["intro_lead"])
+    p(doc, "Задачи, которые предстояло решить:")
     bullets(doc, w["tasks"])
-    if variant == "clean":
-        p(doc, "Задачу практики я сформулировал так: собрать на предприятии исходные данные "
-               "по своему участку работы, выполнить по ним расчёты, оценить полученные "
-               "значения и предложить меры, которые предприятие может применить без "
-               "дополнительных вложений. Такая постановка соответствует требованиям "
-               "модуля и одновременно даёт результат, который можно защитить перед "
-               "руководителем практики конкретными цифрами, а не пересказом литературы.")
-    else:
-        p(doc, "Целью практики является формирование практического опыта и развитие "
-               "профессиональных компетенций в области управления логистическими процессами "
-               "в закупках, производстве и распределении, а также закрепление и углубление "
-               "теоретических знаний, полученных в ходе изучения профессионального модуля ПМ.02.")
+    p(doc, "Задачу практики я сформулировал так: собрать на предприятии исходные данные "
+           "по своему участку работы, выполнить по ним расчёты, оценить полученные "
+           "значения и предложить меры, которые предприятие может применить без "
+           "дополнительных вложений.")
+    p(doc, c["supervisor_lead"])
 
-    if variant == "clean":
-        p(doc, c["ok_lead"])
-    else:
-        p(doc, "Как будущие специалисты по логистике мы должны после изучения модуля "
-               "обладать знаниями по следующим общим компетенциям:", indent=Cm(1.25))
-    t = doc.add_table(rows=0, cols=2)
-    t.style = "Table Grid"
-    for code, text in OK:
-        cells = t.add_row().cells
-        set_cell(cells[0], code, bold=True, align=WD_ALIGN_PARAGRAPH.CENTER)
-        set_cell(cells[1], text)
-        cells[0].width, cells[1].width = Cm(2.2), Cm(10.8)
-
-    if variant == "clean":
-        p(doc, c["pk_lead"])
-    else:
-        p(doc, "Помимо общих компетенций существуют ещё и профессиональные, которыми мы "
-               "должны овладеть в результате прохождения практики:")
-    t = doc.add_table(rows=0, cols=2)
-    t.style = "Table Grid"
-    for code, text in PK:
-        cells = t.add_row().cells
-        if text is None:
-            merged = cells[0].merge(cells[1])
-            set_cell(merged, code, bold=True, align=WD_ALIGN_PARAGRAPH.CENTER)
-            continue
-        set_cell(cells[0], code, bold=True, align=WD_ALIGN_PARAGRAPH.CENTER)
-        set_cell(cells[1], text)
-        cells[0].width, cells[1].width = Cm(2.2), Cm(10.8)
-
-    if variant == "clean":
-        p(doc, c["supervisor_lead"])
-        p(doc, "Состав требований к результатам практики:")
-    else:
-        p(doc, "Помимо этого, ответственный за практику мастер производственного обучения "
-               f"{SUPERVISOR} разъяснил, показав рабочую программу практики, ФОС, стандарт "
-               "и учебный план, что с целью овладения указанным видом профессиональной "
-               "деятельности и соответствующими профессиональными компетенциями в ходе "
-               "освоения программы практики мы должны:")
-    p(doc, "получить практический опыт:", indent=Cm(1.25))
-    bullets(doc, PRACTICE_EXPERIENCE)
-    p(doc, "уметь:")
-    bullets(doc, SKILLS)
-    p(doc, "знать:")
-    bullets(doc, KNOWLEDGE)
+    p(doc, "Требования к результатам практики заданы стандартом и рабочей программой "
+           "модуля. Они включают девять общих компетенций — от понимания социальной "
+           "значимости профессии (ОК 1) до готовности работать в условиях частой смены "
+           "технологий (ОК 9), — а также профессиональные компетенции по четырём видам "
+           "деятельности: организация логистического процесса (ПК 1.1–1.5), управление "
+           "процессами в закупках, производстве и распределении (ПК 2.1–2.4), оптимизация "
+           "ресурсов (ПК 3.1–3.4) и оценка эффективности работы логистических систем "
+           "(ПК 4.1–4.4).")
+    p(doc, "Практический опыт, который требовалось получить, сводится к пяти позициям: "
+           "разработка инфраструктуры снабжения, проектирование внутрипроизводственных "
+           "систем, применение моделей управления запасами, управление заказами и "
+           "транспортом, оценка эффективности и расчёт логистических издержек. "
+           "Соответственно, в отчёте по каждому из этих направлений приведён "
+           "самостоятельно выполненный расчёт или замер.")
     p(doc, "", indent=Cm(0), page_break=True)
+
+
+def add_calc_table(doc, caption, header, rows):
+    """Таблица с расчётом внутри отчёта."""
+    p(doc, caption, indent=Cm(0), space_before=6, space_after=3)
+    t = doc.add_table(rows=1, cols=len(header))
+    t.style = "Table Grid"
+    for i, h in enumerate(header):
+        set_cell(t.rows[0].cells[i], h, bold=True, align=WD_ALIGN_PARAGRAPH.CENTER)
+    for r in rows:
+        cells = t.add_row().cells
+        for i, v in enumerate(r):
+            al = WD_ALIGN_PARAGRAPH.LEFT if i == 0 else WD_ALIGN_PARAGRAPH.CENTER
+            set_cell(cells[i], v, align=al)
+    n = len(header)
+    wd = Cm(15.0 / n)
+    for row in t.rows:
+        for c in row.cells:
+            c.width = wd
+    p(doc, "", indent=Cm(0), space_after=0)
 
 
 def fix_paragraph(text):
@@ -318,6 +302,9 @@ def report(doc, w):
         if idx:  # для первой главы дополнительные абзацы уже включены выше
             for para in extra_paras.get(idx, []):
                 p(doc, fix_paragraph(para))
+        for ch_i, caption, header, rows in TABLES[w["key"]]:
+            if ch_i == idx:
+                add_calc_table(doc, caption, header, rows)
     for ch in extra_chapters:
         h2(doc, ch["title"], page_break=True)
         for para in ch["paras"]:
