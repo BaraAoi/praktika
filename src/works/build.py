@@ -143,6 +143,11 @@ def title_page(doc, w):
            "производстве и распределении» по ПМ.02 Управление логистическими "
            "процессами в закупках, производстве и распределении",
       align=WD_ALIGN_PARAGRAPH.CENTER, indent=Cm(0))
+    p(doc, "", indent=Cm(0))
+    p(doc, "Тема: " + w["short_title"], bold=True,
+      align=WD_ALIGN_PARAGRAPH.CENTER, indent=Cm(0))
+    p(doc, w["subtitle"], italic=True,
+      align=WD_ALIGN_PARAGRAPH.CENTER, indent=Cm(0), size=Pt(12))
     for _ in range(3):
         p(doc, "", indent=Cm(0))
     p(doc, "СТУДЕНТА КОЛЛЕДЖА", bold=True, align=WD_ALIGN_PARAGRAPH.CENTER, indent=Cm(0))
@@ -332,6 +337,9 @@ def fix_paragraph(text):
 
 def report(doc, w):
     h1(doc, "Отчет", page_break=False)
+    p(doc, w["short_title"], bold=True, align=WD_ALIGN_PARAGRAPH.CENTER, indent=Cm(0))
+    p(doc, w["subtitle"], italic=True, align=WD_ALIGN_PARAGRAPH.CENTER,
+      indent=Cm(0), size=Pt(12))
     extra_paras, extra_chapters = EXTRA[w["key"]]
     chapters = list(w["chapters"])
     # первая (обзорно-теоретическая) глава полностью заменяется методической:
