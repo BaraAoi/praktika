@@ -515,7 +515,8 @@ def build(w, variant="std"):
 
     os.makedirs(OUT_DIR, exist_ok=True)
     suffix = "" if variant == "std" else "_antiblagiat"
-    name = f"Dnevnik_uchebnoy_praktiki_PM02_{w['key']}{suffix}.docx"
+    tag = "Rangulov" if w["key"] == "Arslan" else w["key"]
+    name = f"Dnevnik_uchebnoy_praktiki_PM02_{tag}{suffix}.docx"
     path = os.path.abspath(os.path.join(OUT_DIR, name))
     doc.save(path)
     return path
