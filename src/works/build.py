@@ -20,6 +20,9 @@ from content import (WORK_1, WORK_2, WORK_3, OK, PK, PRACTICE_EXPERIENCE,
                      SKILLS, KNOWLEDGE)
 from content_ext import EXTRA
 from content_rev import REVISION, MORE, REPLACE_PARAGRAPHS, TABLES
+from quotes import quote_insert
+_QUOTED = set()  # (key, idx главы, idx абзаца), куда цитата уже вставлена
+QUOTED_LOG = {}  # отчёт: в каких главах стоят цитаты
 from boiler_alt import CLEAN
 
 OUT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)),
@@ -341,16 +344,25 @@ def report(doc, w):
     p(doc, w["subtitle"], italic=True, align=WD_ALIGN_PARAGRAPH.CENTER,
       indent=Cm(0), size=Pt(12))
     extra_paras, extra_chapters = EXTRA[w["key"]]
-    chapters = list(w["chapters"])
+    chapters = []
+    for ch in w["chapters"]:          # копии, чтобы не портить исходные данные
+        chapters.append({"title": ch["title"], "paras": list(ch["paras"])})
     # первая (обзорно-теоретическая) глава полностью заменяется методической:
     # именно она давала основной вклад в заимствования
-    rev = dict(REVISION[w["key"]])
-    rev["paras"] = list(rev["paras"]) + list(MORE[w["key"]])
-    chapters[0] = rev
+    chapters[0] = {"title": REVISION[w["key"]]["title"],
+                   "paras": list(REVISION[w["key"]]["paras"]) + list(MORE[w["key"]])}
     for idx, ch in enumerate(chapters):
         h2(doc, ch["title"])
-        for para in ch["paras"]:
+        for pi, para in enumerate(ch["paras"]):
             p(doc, fix_paragraph(para))
+            qt, cm = (None, None)
+            if idx:
+                qt, cm = quote_insert(w["key"], pi, idx)
+            if qt and (w["key"], pi, idx) not in _QUOTED:
+                p(doc, qt, italic=True, indent=Cm(1.25))
+                p(doc, cm)
+                _QUOTED.add((w["key"], pi, idx))
+                QUOTED_LOG.setdefault(w["key"], []).append(ch["title"])
         if idx:  # для первой главы дополнительные абзацы уже включены выше
             for para in extra_paras.get(idx, []):
                 p(doc, fix_paragraph(para))
@@ -499,6 +511,8 @@ APPENDIX_ROWS = {
 
 
 def build(w, variant="std"):
+    _QUOTED.clear()
+    QUOTED_LOG.pop(w["key"], None)
     doc = Document()
     setup(doc)
     title_page(doc, w)
@@ -526,4 +540,4 @@ if __name__ == "__main__":
     # стандартный вариант (текст шапки по шаблону колледжа) больше не собирается:
     # он давал совпадения с ранее сданной работой. Оставлен только режим "clean".
     for w in (WORK_1, WORK_2, WORK_3):
-        print(build(w, "clean"))
+        print(build(w, "clean"), "| цитаты в главах:", QUOTED_LOG.get(w["key"], []))
