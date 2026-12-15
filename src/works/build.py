@@ -10,7 +10,8 @@ import sys
 from docx import Document
 from docx.enum.section import WD_SECTION
 from docx.enum.table import WD_TABLE_ALIGNMENT
-from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_BREAK
+from docx.enum.text import (WD_ALIGN_PARAGRAPH, WD_BREAK,
+                            WD_TAB_ALIGNMENT, WD_TAB_LEADER)
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 from docx.shared import Cm, Pt
@@ -30,8 +31,8 @@ OUT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)),
 
 FONT = "Times New Roman"
 SIZE = Pt(14)
-PERIOD_START = "01 июня 2026"
-PERIOD_END = "08 июня 2026"
+PERIOD_START = "01 декабря 2026"
+PERIOD_END = "14 декабря 2026"
 COLLEGE = "Частном профессиональном образовательном учреждении «Колледж экономики и управления г. Санкт-Петербург»"
 SUPERVISOR = "Н. П. Безносиков"
 
@@ -113,7 +114,11 @@ def set_cell(cell, text, *, bold=False, align=WD_ALIGN_PARAGRAPH.LEFT, size=Pt(1
 
 
 def add_page_numbers(doc):
-    footer = doc.sections[0].footer
+    """Нумерация со второго листа: титул без номера, дальше 2, 3, ..."""
+    sec = doc.sections[0]
+    sec.different_first_page_header_footer = True
+    sec.first_page_footer.paragraphs[0].text = ""
+    footer = sec.footer
     par = footer.paragraphs[0]
     par.alignment = WD_ALIGN_PARAGRAPH.CENTER
     run = par.add_run()
@@ -147,10 +152,6 @@ def title_page(doc, w):
            "процессами в закупках, производстве и распределении",
       align=WD_ALIGN_PARAGRAPH.CENTER, indent=Cm(0))
     p(doc, "", indent=Cm(0))
-    p(doc, "Тема: " + w["short_title"], bold=True,
-      align=WD_ALIGN_PARAGRAPH.CENTER, indent=Cm(0))
-    p(doc, w["subtitle"], italic=True,
-      align=WD_ALIGN_PARAGRAPH.CENTER, indent=Cm(0), size=Pt(12))
     for _ in range(3):
         p(doc, "", indent=Cm(0))
     p(doc, "СТУДЕНТА КОЛЛЕДЖА", bold=True, align=WD_ALIGN_PARAGRAPH.CENTER, indent=Cm(0))
@@ -175,45 +176,146 @@ def title_page(doc, w):
     r2.font.size = SIZE
     for _ in range(3):
         p(doc, "", indent=Cm(0))
-    p(doc, "2025/2026 учебный год", align=WD_ALIGN_PARAGRAPH.CENTER, indent=Cm(0))
+    p(doc, "2026/2027 учебный год", align=WD_ALIGN_PARAGRAPH.CENTER, indent=Cm(0))
     p(doc, "", indent=Cm(0), page_break=True)
+
+
+# --- содержание: закладки, точки, номера страниц --------------------------
+_BID = [1000]
+
+
+def bm(par, name):
+    """Закладка для ссылки PAGEREF из содержания."""
+    _BID[0] += 1
+    st = OxmlElement("w:bookmarkStart")
+    st.set(qn("w:id"), str(_BID[0]))
+    st.set(qn("w:name"), name)
+    en = OxmlElement("w:bookmarkEnd")
+    en.set(qn("w:id"), str(_BID[0]))
+    pPr = par._p.find(qn("w:pPr"))
+    idx = list(par._p).index(pPr) + 1 if pPr is not None else 0
+    par._p.insert(idx, st)
+    par._p.append(en)
+    return par
+
+
+def _toc_entry(doc, text, bookmark, page):
+    """Строка содержания: текст ......... номер — точки, как в шаблоне."""
+    par = doc.add_paragraph()
+    pf = par.paragraph_format
+    pf.first_line_indent = Cm(0)
+    pf.space_after = Pt(2)
+    pf.line_spacing = 1.5
+    pf.tab_stops.add_tab_stop(Cm(16.5), WD_TAB_ALIGNMENT.RIGHT,
+                              WD_TAB_LEADER.DOTS)
+    r = par.add_run(text)
+    r.font.name = FONT
+    r.font.size = SIZE
+    rt = par.add_run()
+    rt._r.append(OxmlElement("w:tab"))
+    fld = OxmlElement("w:fldSimple")
+    fld.set(qn("w:instr"), f" PAGEREF {bookmark} \\h ")
+    fld.set(qn("w:dirty"), "true")  # Word пересчитает номера при открытии
+    rr = OxmlElement("w:r")
+    tt = OxmlElement("w:t")
+    tt.text = str(page)
+    rr.append(tt)
+    fld.append(rr)
+    par._p.append(fld)
+    return par
+
+
+def _est_pages(w):
+    """Грубая оценка страниц для кэша PAGEREF (Word пересчитает при открытии)."""
+    import math
+
+    def pg(chars, lines=0):
+        return max(1, math.ceil((chars + lines * 85) / 2150))
+
+    pages = {}
+    cur = 3  # титул — 1, содержание — 2, план начинается со страницы 3
+    pages["_t_plan"] = cur
+    plan_lines = 2 + sum(max(2, math.ceil(len(r[1]) / 40))
+                         for r in CAL_PLAN[w["key"]])
+    cur += math.ceil(plan_lines / 44)
+    pages["_t_intro"] = cur
+    c = CLEAN[w["key"]]
+    cur += pg(len(c["intro_lead"]) + len(c["supervisor_lead"]) + 2400
+              + sum(len(t) for t in w["tasks"]))
+    pages["_t_rep"] = cur
+    chapters = []
+    for ch in w["chapters"]:
+        chapters.append({"title": ch["title"], "paras": list(ch["paras"])})
+    chapters[0] = {"title": REVISION[w["key"]]["title"],
+                   "paras": list(REVISION[w["key"]]["paras"])
+                   + list(MORE[w["key"]])}
+    extra_paras, extra_chapters = EXTRA[w["key"]]
+    for idx, ch in enumerate(chapters):
+        chars = len(ch["title"]) + sum(len(t) for t in ch["paras"])
+        if idx:
+            chars += sum(len(t) for t in extra_paras.get(idx, []))
+        for pi in range(len(ch["paras"])):
+            qt, qc = quote_insert(w["key"], pi, idx)
+            if qt:
+                chars += len(qt) + len(qc)
+        for ch_i, caption, header, rows in TABLES[w["key"]]:
+            if ch_i == idx:
+                chars += (len(rows) + 3) * 85
+        pages[f"_t_ch{idx}"] = cur
+        cur += pg(chars)
+    for xi, ch in enumerate(extra_chapters):
+        pages[f"_t_x{xi}"] = cur
+        cur += pg(len(ch["title"]) + sum(len(t) for t in ch["paras"]))
+    pages["_t_zakl"] = cur
+    cur += pg(sum(len(t) for t in c["conclusion"]) + 900)
+    pages["_t_vyv"] = cur
+    cur += pg(sum(len(t) for t in c["vyvody"]) + 500)
+    pages["_t_lit"] = cur
+    cur += pg(sum(len(s) for s in w["sources"]) + 300)
+    pages["_t_har"] = cur
+    return pages
 
 
 def content_page(doc, w):
     h1(doc, "Содержание", page_break=False)
-    entries = ["Календарный план", "Введение", "Отчет"]
+    entries = [("Календарный план", "_t_plan"), ("Введение", "_t_intro"),
+               ("Отчет", "_t_rep")]
     for i, c in enumerate(w["chapters"]):
         # первая глава в отчёте заменена редакцией из content_rev —
         # в содержании должен стоять её фактический заголовок
         title = REVISION[w["key"]]["title"] if i == 0 else c["title"]
-        entries.append("    " + title)
-    for c in EXTRA[w["key"]][1]:
-        entries.append("    " + c["title"])
-    entries += ["Заключение", "Выводы и предложения", "Литература", "Характеристика"]
-    for e in entries:
-        par = p(doc, e, indent=Cm(0))
-        par.paragraph_format.space_after = Pt(2)
+        entries.append(("    " + title, f"_t_ch{i}"))
+    for xi, c in enumerate(EXTRA[w["key"]][1]):
+        entries.append(("    " + c["title"], f"_t_x{xi}"))
+    entries += [("Заключение", "_t_zakl"), ("Выводы и предложения", "_t_vyv"),
+                ("Литература", "_t_lit"), ("Характеристика", "_t_har")]
+    pages = _est_pages(w)
+    for text, bmk in entries:
+        _toc_entry(doc, text, bmk, pages.get(bmk, 1))
     p(doc, "", indent=Cm(0), page_break=True)
-
 
 CAL_PLAN = {
     "Arslan": [
-        ("1", "Ознакомление с документами по организации практики, инструктаж по охране "
-              "труда. Изучение должностных обязанностей менеджера отдела закупок, "
-              "структуры отдела и регламента выбора поставщика."),
-        ("2", "Сбор исходных данных: выгрузки из учётной системы за три квартала, отчёты "
-              "склада, реестр договоров, рабочие таблицы категорийных менеджеров."),
-        ("3", "Оценка действующей процедуры выбора поставщика, участие в сравнительной "
-              "оценке трёх контрагентов бакалейной группы."),
-        ("4", "Расчёт параметров запаса по группе «Сахар»: суточная и годовая потребность, "
-              "оптимальная партия, страховой запас, точка заказа."),
-        ("5", "ABC- и XYZ-анализ ассортимента, оценка рациональности структуры запаса, "
-              "сверка расчётных и фактических параметров."),
-        ("6", "Анализ структуры логистических издержек, разработка сметы транспортных "
-              "расходов и перечня мероприятий по их сокращению."),
-        ("7", "Работа с первичными документами закупок: проверка накладных, составление "
-              "чек-листа контроля, оформление журнала выявленных ошибок."),
-        ("8", "Обобщение результатов, оформление отчёта, таблиц и приложения."),
+        ("1", "Изучение документов, регламентирующих прохождение студентом учебной "
+              "практики в АНОВО «Национальный открытый институт г. Санкт-Петербург».",
+         "01.12.2026"),
+        ("2", "Оценка логистических процессов в системе закупок материальных "
+              "ресурсов: порядок выбора поставщиков.", "02.12.2026"),
+        ("3", "Определение объёмов и сроков закупок.", "04.12.2026"),
+        ("4", "Анализ внутрипроизводственной системы складирования и "
+              "грузопереработки: организация грузопереработки на складе "
+              "(погрузка, транспортировка, приёмка, размещение, укладка, хранение).",
+         "05.12.2026"),
+        ("5", "Оценка рациональности структуры запасов.", "07.12.2026"),
+        ("6", "Определение потребности в материальных запасах для производства "
+              "продукции.", "08.12.2026"),
+        ("7", "Оптимизация затрат на хранение и транспортировку запасов: стратегия "
+              "ценообразования при хранении запасов и организации перевозок грузов.",
+         "10.12.2026"),
+        ("8", "Оценка стоимости затрат на хранение запасов.", "11.12.2026"),
+        ("9", "Разработка сметы транспортных расходов.", "13.12.2026"),
+        ("10", "Обработка, обобщение, анализ полученных данных для написания отчёта "
+               "о выполнении задания практики и приложений к отчёту.", "14.12.2026"),
     ],
     "Parviz": [
         ("1", "Ознакомление с документами по практике и инструктаж по охране труда. "
@@ -254,7 +356,7 @@ CAL_PLAN = {
 
 
 def calendar_plan(doc, w):
-    h1(doc, "Календарный план", page_break=False)
+    bm(h1(doc, "Календарный план", page_break=False), "_t_plan")
     rows = CAL_PLAN[w["key"]]
     t = doc.add_table(rows=1, cols=5)
     t.style = "Table Grid"
@@ -263,9 +365,11 @@ def calendar_plan(doc, w):
     for i, txt in enumerate(("№", "Содержание работы",
                              "Дата начала", "Дата окончания", "Дней")):
         set_cell(hdr[i], txt, bold=True, align=WD_ALIGN_PARAGRAPH.CENTER)
-    for num, name in rows:
+    for row in rows:
+        num, name = row[0], row[1]
         cells = t.add_row().cells
-        day = "01.06.2026" if num == "1" else f"{int(num):02d}.06.2026"
+        day = row[2] if len(row) > 2 else (
+            "01.06.2026" if num == "1" else f"{int(num):02d}.06.2026")
         set_cell(cells[0], num, align=WD_ALIGN_PARAGRAPH.CENTER)
         set_cell(cells[1], name)
         set_cell(cells[2], day, align=WD_ALIGN_PARAGRAPH.CENTER)
@@ -287,14 +391,14 @@ def intro(doc, w, variant="std"):
     расчётам в отчёте.
     """
     c = CLEAN[w["key"]]
-    h1(doc, "Введение", page_break=False)
+    bm(h1(doc, "Введение", page_break=False), "_t_intro")
     p(doc, c["intro_lead"])
     p(doc, "Задачи, которые предстояло решить:")
     bullets(doc, w["tasks"])
-    p(doc, "Задачу практики я сформулировал так: собрать на предприятии исходные данные "
-           "по своему участку работы, выполнить по ним расчёты, оценить полученные "
-           "значения и предложить меры, которые предприятие может применить без "
-           "дополнительных вложений.")
+    p(doc, "Задачу практики я сформулировал так: разобрать понятия модуля, "
+           "подтвердить каждый примером с расчётом на данных предприятия "
+           "и по результатам предложить меры, которые предприятие может применить "
+           "без дополнительных вложений.")
     p(doc, c["supervisor_lead"])
 
     p(doc, "Состав требований я сверил по рабочей программе: девять общих компетенций "
@@ -309,7 +413,7 @@ def intro(doc, w, variant="std"):
            "систем, применение моделей управления запасами, управление заказами и "
            "транспортом, оценка эффективности и расчёт логистических издержек. "
            "Соответственно, в отчёте по каждому из этих направлений приведён "
-           "самостоятельно выполненный расчёт или замер.")
+           "самостоятельно выполненный расчёт.")
     p(doc, "", indent=Cm(0), page_break=True)
 
 
@@ -342,10 +446,7 @@ def fix_paragraph(text):
 
 
 def report(doc, w):
-    h1(doc, "Отчет", page_break=False)
-    p(doc, w["short_title"], bold=True, align=WD_ALIGN_PARAGRAPH.CENTER, indent=Cm(0))
-    p(doc, w["subtitle"], italic=True, align=WD_ALIGN_PARAGRAPH.CENTER,
-      indent=Cm(0), size=Pt(12))
+    bm(h1(doc, "Отчет", page_break=False), "_t_rep")
     extra_paras, extra_chapters = EXTRA[w["key"]]
     chapters = []
     for ch in w["chapters"]:          # копии, чтобы не портить исходные данные
@@ -355,7 +456,7 @@ def report(doc, w):
     chapters[0] = {"title": REVISION[w["key"]]["title"],
                    "paras": list(REVISION[w["key"]]["paras"]) + list(MORE[w["key"]])}
     for idx, ch in enumerate(chapters):
-        h2(doc, ch["title"])
+        bm(h2(doc, ch["title"]), f"_t_ch{idx}")
         for pi, para in enumerate(ch["paras"]):
             p(doc, fix_paragraph(para))
             qt, cm = quote_insert(w["key"], pi, idx)
@@ -370,8 +471,8 @@ def report(doc, w):
         for ch_i, caption, header, rows in TABLES[w["key"]]:
             if ch_i == idx:
                 add_calc_table(doc, caption, header, rows)
-    for ch in extra_chapters:
-        h2(doc, ch["title"], page_break=True)
+    for xi, ch in enumerate(extra_chapters):
+        bm(h2(doc, ch["title"], page_break=True), f"_t_x{xi}")
         for para in ch["paras"]:
             p(doc, fix_paragraph(para))
     p(doc, "", indent=Cm(0), page_break=True)
@@ -380,18 +481,18 @@ def report(doc, w):
 def conclusion(doc, w, variant="std"):
     c = CLEAN[w["key"]]
     if variant == "clean":
-        h1(doc, "Заключение", page_break=False)
+        bm(h1(doc, "Заключение", page_break=False), "_t_zakl")
         for para in c["conclusion"]:
             p(doc, para)
         p(doc, "", indent=Cm(0))
-        p(doc, f"08.06.2026 г.\t\t\t\t\t{w['fio_short']} _____________", indent=Cm(0))
-        h1(doc, "Выводы и предложения", page_break=True)
+        p(doc, f"14.12.2026 г.\t\t\t\t\t{w['fio_short']} _____________", indent=Cm(0))
+        bm(h1(doc, "Выводы и предложения", page_break=True), "_t_vyv")
         for para in c["vyvody"]:
             p(doc, para)
         p(doc, "", indent=Cm(0))
         p(doc, f"Подпись студента\t\t\t\t\t{w['fio_short']} _______________", indent=Cm(0))
         return
-    h1(doc, "Заключение", page_break=False)
+    bm(h1(doc, "Заключение", page_break=False), "_t_zakl")
     p(doc, f"В результате прохождения учебной практики с {PERIOD_START} по {PERIOD_END} "
            f"года на предприятии {w['company']} задачи, предусмотренные программой "
            "практики, выполнены в полном объёме.")
@@ -406,10 +507,10 @@ def conclusion(doc, w, variant="std"):
     p(doc, "Материалы, собранные в ходе практики, использованы при подготовке "
            "настоящего отчёта; расчётные таблицы приведены в приложении.")
     p(doc, "", indent=Cm(0))
-    p(doc, f"08.06.2026 г.\t\t\t\t\t{w['fio_short']} _____________",
+    p(doc, f"14.12.2026 г.\t\t\t\t\t{w['fio_short']} _____________",
       indent=Cm(0))
 
-    h1(doc, "Выводы и предложения", page_break=True)
+    bm(h1(doc, "Выводы и предложения", page_break=True), "_t_vyv")
     p(doc, "Календарный план работы на период учебной практики выполнен, поставленные "
            "цели и задачи достигнуты в полном объёме.")
     p(doc, "Самостоятельно выполнены учебные задания, предусмотренные программой "
@@ -426,19 +527,19 @@ def conclusion(doc, w, variant="std"):
 
 
 def literature(doc, w):
-    h1(doc, "Литература", page_break=True)
+    bm(h1(doc, "Литература", page_break=True), "_t_lit")
     for i, src in enumerate(w["sources"], 1):
         p(doc, f"{i}. {src}")
 
 
 def characteristic(doc, w, variant="std"):
-    h1(doc, "Характеристика", page_break=True)
+    bm(h1(doc, "Характеристика", page_break=True), "_t_har")
     if variant == "clean":
         for para in CLEAN[w["key"]]["characteristic"]:
             p(doc, para)
         p(doc, "", indent=Cm(0))
         p(doc, f"Подпись руководителя практики\t\t\t\t{SUPERVISOR} _______________", indent=Cm(0))
-        p(doc, "08.06.2026 г.", indent=Cm(0))
+        p(doc, "14.12.2026 г.", indent=Cm(0))
         return
     p(doc, f"на студента {w['course']}-го курса группы {w['group']} по специальности "
            f"38.02.03 «Операционная деятельность в логистике» {w['fio']}, "
@@ -458,7 +559,7 @@ def characteristic(doc, w, variant="std"):
            "к порученной работе позволяют положительно оценить результаты практики.")
     p(doc, "", indent=Cm(0))
     p(doc, f"Подпись руководителя практики\t\t\t\t{SUPERVISOR} _______________", indent=Cm(0))
-    p(doc, "08.06.2026 г.", indent=Cm(0))
+    p(doc, "14.12.2026 г.", indent=Cm(0))
 
 
 def appendix(doc, w):
