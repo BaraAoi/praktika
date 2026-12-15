@@ -182,8 +182,11 @@ def title_page(doc, w):
 def content_page(doc, w):
     h1(doc, "Содержание", page_break=False)
     entries = ["Календарный план", "Введение", "Отчет"]
-    for c in w["chapters"]:
-        entries.append("    " + c["title"])
+    for i, c in enumerate(w["chapters"]):
+        # первая глава в отчёте заменена редакцией из content_rev —
+        # в содержании должен стоять её фактический заголовок
+        title = REVISION[w["key"]]["title"] if i == 0 else c["title"]
+        entries.append("    " + title)
     for c in EXTRA[w["key"]][1]:
         entries.append("    " + c["title"])
     entries += ["Заключение", "Выводы и предложения", "Литература", "Характеристика"]
@@ -347,17 +350,15 @@ def report(doc, w):
     chapters = []
     for ch in w["chapters"]:          # копии, чтобы не портить исходные данные
         chapters.append({"title": ch["title"], "paras": list(ch["paras"])})
-    # первая (обзорно-теоретическая) глава полностью заменяется методической:
-    # именно она давала основной вклад в заимствования
+    # первая глава заменяется на теоретико-методическую: раскрытие темы
+    # (понятия, критерии, показатели) плюс методика оценки на предприятии
     chapters[0] = {"title": REVISION[w["key"]]["title"],
                    "paras": list(REVISION[w["key"]]["paras"]) + list(MORE[w["key"]])}
     for idx, ch in enumerate(chapters):
         h2(doc, ch["title"])
         for pi, para in enumerate(ch["paras"]):
             p(doc, fix_paragraph(para))
-            qt, cm = (None, None)
-            if idx:
-                qt, cm = quote_insert(w["key"], pi, idx)
+            qt, cm = quote_insert(w["key"], pi, idx)
             if qt and (w["key"], pi, idx) not in _QUOTED:
                 p(doc, qt, italic=True, indent=Cm(1.25))
                 p(doc, cm)

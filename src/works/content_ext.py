@@ -561,7 +561,9 @@ ISKANDER_EXTRA_CHAPTERS = [
 ]
 
 EXTRA = {
-    "Arslan": (ARSLAN_EXTRA_PARAS, ARSLAN_EXTRA_CHAPTERS),
+    # дополнительные главы «Информационная поддержка» и «Риски» убраны:
+    # работа раскрывает тему оценки эффективности, а не описывает всё подряд
+    "Arslan": (ARSLAN_EXTRA_PARAS, []),
     "Parviz": (PARVIZ_EXTRA_PARAS, PARVIZ_EXTRA_CHAPTERS),
     "Iskander": (ISKANDER_EXTRA_PARAS, ISKANDER_EXTRA_CHAPTERS),
 }
